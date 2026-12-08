@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { mkdtemp, open, rename, rm } from "node:fs/promises";
+import type { Stats } from "node:fs";
+import {
+  chmod,
+  mkdtemp,
+  open,
+  realpath,
+  rename,
+  rm,
+  stat,
+} from "node:fs/promises";
 import path from "node:path";
 import { FixError, type FixStats, fixBytes } from "../engine/fix.js";
 import { LintUsageError } from "../engine/lint.js";
@@ -72,6 +81,38 @@ export interface FixOutcome {
   readonly problem: string | undefined;
 }
 
+/** Why a file is not replaced when something else wrote to it while it was being repaired. */
+const CHANGED_WHILE_FIXING = "the file changed while it was being repaired";
+
+/** Why a read-only file is not replaced. */
+const READ_ONLY = "the file is read-only";
+
+/** The permission bit that lets the owner write. */
+const OWNER_WRITE = 0o200;
+
+/** The error codes that mean a file cannot be replaced where it is: no permission, a read-only disk, or a file in use. */
+const REPLACE_FAILURE_CODES: ReadonlySet<string> = new Set([
+  "EACCES",
+  "EPERM",
+  "EROFS",
+  "EBUSY",
+]);
+
+function isReplaceFailure(error: unknown): error is Error {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return (
+    error instanceof Error &&
+    typeof code === "string" &&
+    REPLACE_FAILURE_CODES.has(code)
+  );
+}
+
+/** Whether `file` is no longer the file `before` described, judged by its size and modification time. */
+async function changedSince(file: string, before: Stats): Promise<boolean> {
+  const now = await stat(file);
+  return now.size !== before.size || now.mtimeMs !== before.mtimeMs;
+}
+
 /** Streams the fixed text of `file` into a new file at `temporary`, in large writes. */
 async function writeFixedText(
   temporary: string,
@@ -102,18 +143,20 @@ async function writeFixedText(
 }
 
 /**
- * Writes a fixed copy of `file` and leaves the original alone. The copy is
- * written inside a new directory that only this call uses, beside the target,
- * and moved into place only when the whole input was read, so a truncated or
- * invalid input leaves no half-written file and two runs cannot share a
- * temporary file.
+ * Writes the repaired text of `file` to `target`. It is written inside a new
+ * directory that only this call uses, beside the target, and moved into place
+ * only when the whole input was read, so a truncated or invalid input leaves no
+ * half-written file and two runs cannot share a temporary file. With
+ * `original` (the state of the file being replaced), the new file is given its
+ * permissions, and nothing is moved into place if the file changed meanwhile.
  */
-export async function fixFile(
+async function fixInto(
   file: string,
+  target: string,
+  original: Stats | undefined,
   context: RuleContext,
   rules: readonly Rule[],
 ): Promise<FixOutcome> {
-  const target = fixedPathFor(file);
   const workDirectory = await mkdtemp(
     path.join(path.dirname(target), WORK_DIRECTORY_PREFIX),
   );
@@ -124,6 +167,12 @@ export async function fixFile(
     if (stats.changed === 0) {
       return { written: undefined, stats, problem: NOTHING_TO_REPAIR };
     }
+    if (original !== undefined) {
+      if (await changedSince(target, original)) {
+        return { written: undefined, stats, problem: CHANGED_WHILE_FIXING };
+      }
+      await chmod(temporary, original.mode);
+    }
     await rename(temporary, target);
     return { written: target, stats, problem: undefined };
   } catch (error) {
@@ -133,5 +182,51 @@ export async function fixFile(
     throw error;
   } finally {
     await rm(workDirectory, { recursive: true, force: true });
+  }
+}
+
+/** Writes a fixed copy of `file` beside it and leaves the original alone. */
+export function fixFile(
+  file: string,
+  context: RuleContext,
+  rules: readonly Rule[],
+): Promise<FixOutcome> {
+  return fixInto(file, fixedPathFor(file), undefined, context, rules);
+}
+
+/**
+ * Replaces `file` with its repaired text. A symbolic link is written through,
+ * so the link stays and its target changes, and the file keeps its permissions.
+ * A file in which nothing needed repair, that could not be read to its end,
+ * that is read-only or that changed while it was being repaired is not touched,
+ * and neither is a file that cannot be replaced (its folder is not writable, or
+ * it is in use): the outcome says why. Other names for the same file (a hard
+ * link) keep the old text, because the file is replaced, not rewritten.
+ */
+export async function fixInPlace(
+  file: string,
+  context: RuleContext,
+  rules: readonly Rule[],
+): Promise<FixOutcome> {
+  const real = await realpath(file);
+  const original = await stat(real);
+  if ((original.mode & OWNER_WRITE) === 0) {
+    return {
+      written: undefined,
+      stats: { features: 0, changed: 0 },
+      problem: READ_ONLY,
+    };
+  }
+  try {
+    return await fixInto(real, real, original, context, rules);
+  } catch (error) {
+    if (!isReplaceFailure(error)) {
+      throw error;
+    }
+    return {
+      written: undefined,
+      stats: { features: 0, changed: 0 },
+      problem: `cannot replace the file: ${error.message}`,
+    };
   }
 }
