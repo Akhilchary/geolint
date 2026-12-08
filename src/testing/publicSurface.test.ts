@@ -45,15 +45,18 @@ const ENGINE_EXPORTS = [
   "exitCodeFor",
   "fixBytes",
   "fixFeature",
+  "formatGithub",
   "formatJson",
   "formatSarif",
   "formatText",
   "geoJsonReader",
+  "githubReportPieces",
   "jsonReportPieces",
   "lintBytes",
   "lintFeature",
   "lintText",
   "loadCountries",
+  "parseConfig",
   "rules",
   "sarifReportPieces",
   "summarise",
@@ -74,15 +77,17 @@ describe("the published package surface", () => {
       "fixFile",
       "fixedPathFor",
       "lintFile",
+      "loadConfig",
       "mapInThreads",
       "planFixInputs",
     ]);
   });
 
-  it("offers the engine at the root and the helpers at ./node, and nothing else", () => {
+  it("offers the engine at the root, the helpers at ./node and the configuration schema, and nothing else", () => {
     expect(Object.keys(manifest.exports)).toEqual([
       ".",
       "./node",
+      "./config.schema.json",
       "./package.json",
     ]);
   });

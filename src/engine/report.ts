@@ -2,7 +2,16 @@
 // Copyright MapCairn contributors
 import { batched, joined, jsonPieces } from "./jsonWriter.js";
 import type { LintReport } from "./lint.js";
+import {
+  inputErrorText,
+  placeOf,
+  printable,
+  type Summary,
+  summaryLine,
+} from "./reportText.js";
 import type { Finding, InputError, Severity } from "./types.js";
+
+export type { Summary };
 
 /** The report for one named input. */
 export interface FileReport {
@@ -11,16 +20,6 @@ export interface FileReport {
   readonly report: LintReport;
   /** Things to tell the user besides findings, such as where a fixed copy was written. */
   readonly notes?: readonly string[];
-}
-
-/** How many findings there are of each severity. */
-export interface Summary {
-  readonly files: number;
-  readonly errors: number;
-  readonly warnings: number;
-  readonly infos: number;
-  /** How many inputs could not be read to the end. */
-  readonly unreadable: number;
 }
 
 /** The exit codes of the command. */
@@ -48,12 +47,19 @@ export function summarise(reports: readonly FileReport[]): Summary {
   };
 }
 
+/** The lowest severity that makes the command fail: `error` lets warnings through. */
+export type FailOn = "error" | "warning";
+
 /**
  * The exit code for the reports: 3 when any input was unreadable or invalid, 2
  * when there is an error, 1 when there are only warnings, otherwise 0. Findings
- * of `info` severity never change the code.
+ * of `info` severity never change the code, and with `failOn` set to
+ * `error` neither do warnings.
  */
-export function exitCodeFor(reports: readonly FileReport[]): number {
+export function exitCodeFor(
+  reports: readonly FileReport[],
+  failOn: FailOn = "warning",
+): number {
   const summary = summarise(reports);
   if (summary.unreadable > 0) {
     return EXIT.unreadable;
@@ -61,82 +67,54 @@ export function exitCodeFor(reports: readonly FileReport[]): number {
   if (summary.errors > 0) {
     return EXIT.errors;
   }
-  return summary.warnings > 0 ? EXIT.warnings : EXIT.clean;
+  return summary.warnings > 0 && failOn === "warning"
+    ? EXIT.warnings
+    : EXIT.clean;
 }
 
-function plural(amount: number, word: string): string {
-  return `${amount} ${word}${amount === 1 ? "" : "s"}`;
+/** How the text report is written. */
+export interface TextOptions {
+  /** Colour the severity of each finding with ANSI escape codes. Off by default. */
+  readonly color?: boolean;
 }
 
-const NEWLINE = 0x0a;
-const SPACE = 0x20;
-const DELETE = 0x7f;
-const LAST_C1_CONTROL = 0x9f;
-const TAB = 0x09;
-const HEX = 16;
+const RESET = "\u001b[0m";
+const SEVERITY_COLORS: Readonly<Record<Severity, string>> = {
+  error: "\u001b[31m",
+  warning: "\u001b[33m",
+  info: "\u001b[36m",
+};
 
-function isControl(code: number): boolean {
-  return code < SPACE || (code >= DELETE && code <= LAST_C1_CONTROL);
+function paint(severity: Severity, color: boolean): string {
+  return color ? `${SEVERITY_COLORS[severity]}${severity}${RESET}` : severity;
 }
 
-function escapeControl(code: number): string {
-  if (code === NEWLINE) {
-    return "\\n";
-  }
-  if (code === TAB) {
-    return "\\t";
-  }
-  return `\\x${code.toString(HEX).padStart(2, "0")}`;
+function findingLine(file: string, finding: Finding, color: boolean): string {
+  const place = placeOf(finding);
+  return `${printable(file)}: ${paint(finding.severity, color)} ${finding.ruleId} (${finding.confidence} confidence) ${place} ${printable(finding.message)}`;
 }
 
-/**
- * Replaces control characters (an escape sequence in a `crs` name that a message
- * echoes, a newline in a file name) with `\xNN`, `\n` or `\t`, so that text output
- * cannot move the cursor, change colours or split a finding over two lines.
- * A text with none comes back as it is, and one with some is cut and joined in
- * one go, because adding a character at a time to a string builds a chain of
- * nodes that costs several kilobytes for every finding until it is flattened.
- */
-function printable(text: string): string {
-  const parts: string[] = [];
-  let kept = 0;
-  for (let index = 0; index < text.length; index++) {
-    const code = text.charCodeAt(index);
-    if (isControl(code)) {
-      parts.push(text.slice(kept, index), escapeControl(code));
-      kept = index + 1;
-    }
-  }
-  if (parts.length === 0) {
-    return text;
-  }
-  parts.push(text.slice(kept));
-  return parts.join("");
+function inputErrorLine(
+  file: string,
+  error: InputError,
+  color: boolean,
+): string {
+  return `${printable(file)}: ${paint("error", color)} invalid-input ${inputErrorText(error)}`;
 }
 
-function findingLine(file: string, finding: Finding): string {
-  const place = finding.path === "" ? "(document)" : printable(finding.path);
-  return `${printable(file)}: ${finding.severity} ${finding.ruleId} (${finding.confidence} confidence) ${place} ${printable(finding.message)}`;
-}
-
-function inputErrorLine(file: string, error: InputError): string {
-  const where = error.offset === 0 ? "" : ` past byte ${error.offset}`;
-  return `${printable(file)}: error invalid-input could not be read${where}: ${printable(error.message)}`;
-}
-
-function* textLines(reports: readonly FileReport[]): Generator<string> {
+function* textLines(
+  reports: readonly FileReport[],
+  color: boolean,
+): Generator<string> {
   for (const { file, report } of reports) {
     for (const finding of report.findings) {
-      yield `${findingLine(file, finding)}\n`;
+      yield `${findingLine(file, finding, color)}\n`;
     }
     if (report.inputError) {
-      yield `${inputErrorLine(file, report.inputError)}\n`;
+      yield `${inputErrorLine(file, report.inputError, color)}\n`;
     }
   }
-  const summary = summarise(reports);
-  const unreadable =
-    summary.unreadable > 0 ? `, ${summary.unreadable} unreadable` : "";
-  yield `${plural(summary.errors, "error")}, ${plural(summary.warnings, "warning")}, ${summary.infos} info${unreadable} in ${plural(summary.files, "file")}.\n`;
+  yield `${summaryLine(summarise(reports))}\n`;
 }
 
 /**
@@ -146,8 +124,9 @@ function* textLines(reports: readonly FileReport[]): Generator<string> {
  */
 export function textReportPieces(
   reports: readonly FileReport[],
+  options: TextOptions = {},
 ): Generator<string> {
-  return batched(textLines(reports));
+  return batched(textLines(reports, options.color === true));
 }
 
 /**
@@ -156,8 +135,11 @@ export function textReportPieces(
  * confidence, the JSON pointer and the message, so it greps well. A string is
  * limited to about 536 million characters; use `textReportPieces` for more.
  */
-export function formatText(reports: readonly FileReport[]): string {
-  return joined(textReportPieces(reports));
+export function formatText(
+  reports: readonly FileReport[],
+  options: TextOptions = {},
+): string {
+  return joined(textReportPieces(reports, options));
 }
 
 /**
