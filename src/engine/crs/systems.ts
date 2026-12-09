@@ -171,6 +171,48 @@ const lambert93: CandidateSystem = {
   describeRange: "an easting around 700,000 and a northing around 6,600,000",
 };
 
+const newZealandTransverseMercator: CandidateSystem = {
+  code: "EPSG:2193",
+  name: "NZGD2000 / New Zealand Transverse Mercator 2000",
+  areaOfUse: [166.37, -47.33, 178.63, -34.1],
+  inverse: (x, y) =>
+    inverseTransverseMercator(
+      {
+        ellipsoid: GRS80,
+        centralMeridian: 173,
+        latitudeOfOrigin: 0,
+        scale: 0.9996,
+        falseEasting: 1600000,
+        falseNorthing: 10000000,
+      },
+      x,
+      y,
+    ),
+  describeRange:
+    "an easting around 1,600,000 and a northing around 5,000,000 to 6,200,000",
+};
+
+const sweref99Tm: CandidateSystem = {
+  code: "EPSG:3006",
+  name: "SWEREF99 TM",
+  areaOfUse: [10.03, 54.96, 24.17, 69.07],
+  inverse: (x, y) =>
+    inverseTransverseMercator(
+      {
+        ellipsoid: GRS80,
+        centralMeridian: 15,
+        latitudeOfOrigin: 0,
+        scale: 0.9996,
+        falseEasting: 500000,
+        falseNorthing: 0,
+      },
+      x,
+      y,
+    ),
+  describeRange:
+    "an easting around 500,000 and a northing around 6,100,000 to 7,700,000",
+};
+
 /**
  * The systems besides UTM that are tried. Adding a national grid is adding an
  * entry here; the rule does not change.
@@ -180,4 +222,6 @@ export const OTHER_SYSTEMS: readonly CandidateSystem[] = [
   britishNationalGrid,
   irishTransverseMercator,
   lambert93,
+  newZealandTransverseMercator,
+  sweref99Tm,
 ];

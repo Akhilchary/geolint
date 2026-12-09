@@ -60,6 +60,18 @@ describe("inverseTransverseMercator", () => {
     const bng = OTHER_SYSTEMS.find((system) => system.code === "EPSG:27700");
     close(bng?.inverse(538877, 177292) ?? [], [0, 51.4772], 2);
   });
+
+  it("finds Wellington on NZTM2000", () => {
+    const nztm = OTHER_SYSTEMS.find((system) => system.code === "EPSG:2193");
+    close(nztm?.inverse(1600000, 10000000) ?? [], [173, 0], 9);
+    close(nztm?.inverse(1748000, 5427000) ?? [], [174.77, -41.29], 1);
+  });
+
+  it("finds Stockholm on SWEREF99 TM", () => {
+    const sweref = OTHER_SYSTEMS.find((system) => system.code === "EPSG:3006");
+    close(sweref?.inverse(500000, 0) ?? [], [15, 0], 9);
+    close(sweref?.inverse(674000, 6580000) ?? [], [18.06, 59.33], 1);
+  });
 });
 
 describe("inverseLambertConformalConic", () => {

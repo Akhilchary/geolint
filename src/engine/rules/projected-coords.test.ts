@@ -123,6 +123,8 @@ describe("projected-coords without a region", () => {
     expect(codes(check(point(2051000, -4010000)))).toContain("EPSG:3857");
     expect(codes(check(point(538877, 177292)))).toContain("EPSG:27700");
     expect(codes(check(point(652000, 6862000)))).toContain("EPSG:2154");
+    expect(codes(check(point(1748000, 5427000)))).toContain("EPSG:2193");
+    expect(codes(check(point(830000, 7290000)))).toContain("EPSG:3006");
   });
 
   it("never throws on any numbers", () => {
@@ -185,6 +187,43 @@ describe("projected-coords with a region", () => {
       await withRegion("IE"),
     );
     expect(codes(found)[0]).toBe("EPSG:2157");
+  });
+
+  it("ranks NZTM2000 first for New Zealand coordinates, and not first for Australia", async () => {
+    const nz = projectedCoordsRule.check(
+      point(1748000, 5427000),
+      await withRegion("NZ"),
+    );
+    expect(codes(nz)[0]).toBe("EPSG:2193");
+
+    const au = projectedCoordsRule.check(
+      point(334890, 6252300),
+      await withRegion("AU"),
+    );
+    expect(codes(au)[0]).not.toBe("EPSG:2193");
+    expect(codes(au)).not.toContain("EPSG:2193");
+  });
+
+  it("ranks SWEREF99 TM first for Swedish coordinates, and not first for neighbouring countries", async () => {
+    const se = projectedCoordsRule.check(
+      point(674000, 6580000),
+      await withRegion("SE"),
+    );
+    expect(codes(se)[0]).toBe("EPSG:3006");
+
+    const no = projectedCoordsRule.check(
+      point(597600, 6643000),
+      await withRegion("NO"),
+    );
+    expect(codes(no)[0]).not.toBe("EPSG:3006");
+    expect(codes(no)[0]).toBe("EPSG:32632");
+
+    const fi = projectedCoordsRule.check(
+      point(385000, 6671000),
+      await withRegion("FI"),
+    );
+    expect(codes(fi)[0]).not.toBe("EPSG:3006");
+    expect(codes(fi)[0]).toBe("EPSG:32635");
   });
 
   it("does nothing special when the countries are missing", () => {
