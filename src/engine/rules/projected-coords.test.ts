@@ -227,7 +227,68 @@ describe("projected-coords with a region", () => {
       await withRegion("FI"),
     );
     expect(codes(fi)[0]).not.toBe("EPSG:3006");
-    expect(codes(fi)[0]).toBe("EPSG:32635");
+    expect(codes(fi)[0]).toBe("EPSG:3067");
+    expect(codes(fi)).toContain("EPSG:32635");
+  });
+
+  it("ranks ETRS-TM35FIN first for Finnish coordinates, and not for Sweden or Norway", async () => {
+    const fi = projectedCoordsRule.check(
+      point(385726, 6671617),
+      await withRegion("FI"),
+    );
+    expect(codes(fi)[0]).toBe("EPSG:3067");
+
+    const se = projectedCoordsRule.check(
+      point(674000, 6580000),
+      await withRegion("SE"),
+    );
+    expect(codes(se)).not.toContain("EPSG:3067");
+
+    const no = projectedCoordsRule.check(
+      point(597600, 6643000),
+      await withRegion("NO"),
+    );
+    expect(codes(no)).not.toContain("EPSG:3067");
+  });
+
+  it("ranks Austria Lambert first for Austrian coordinates, and not for neighbouring countries", async () => {
+    const at = projectedCoordsRule.check(
+      point(625600, 483500),
+      await withRegion("AT"),
+    );
+    expect(codes(at)[0]).toBe("EPSG:31287");
+
+    const de = projectedCoordsRule.check(
+      point(691000, 5335000),
+      await withRegion("DE"),
+    );
+    expect(codes(de)).not.toContain("EPSG:31287");
+
+    const ch = projectedCoordsRule.check(
+      point(464000, 5246000),
+      await withRegion("CH"),
+    );
+    expect(codes(ch)).not.toContain("EPSG:31287");
+  });
+
+  it("ranks Belgian Lambert 2008 first for Belgian coordinates, and not for neighbouring countries", async () => {
+    const be = projectedCoordsRule.check(
+      point(649300, 670700),
+      await withRegion("BE"),
+    );
+    expect(codes(be)[0]).toBe("EPSG:3812");
+
+    const fr = projectedCoordsRule.check(
+      point(652000, 6862000),
+      await withRegion("FR"),
+    );
+    expect(codes(fr)).not.toContain("EPSG:3812");
+
+    const nl = projectedCoordsRule.check(
+      point(629000, 5804000),
+      await withRegion("NL"),
+    );
+    expect(codes(nl)).not.toContain("EPSG:3812");
   });
 
   it("names the South African Lo zone for South African coordinates", async () => {
