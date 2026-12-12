@@ -212,6 +212,17 @@ describe("the candidate systems", () => {
     expect(fitsArea(zone, [10, -33.9])).toBe(false);
     expect(fitsArea(zone, [18.4, 10])).toBe(false);
     expect(fitsArea(zone, [Number.NaN, -33.9])).toBe(false);
+
+    const austria = OTHER_SYSTEMS.find(
+      (system) => system.code === "EPSG:31287",
+    );
+    expect(austria).toBeDefined();
+    if (austria !== undefined) {
+      expect(fitsArea(austria, [9.03, 46.4])).toBe(true);
+      expect(fitsArea(austria, [9.02, 46.4])).toBe(false);
+      expect(fitsArea(austria, [17.67, 49.52])).toBe(true);
+      expect(fitsArea(austria, [17.68, 49.52])).toBe(false);
+    }
   });
 
   it("describes each other system's range", () => {
