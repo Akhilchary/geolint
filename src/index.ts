@@ -15,9 +15,9 @@ export {
 export {
   FixError,
   type FixStats,
-  fixBytes,
   fixFeature,
 } from "./engine/fix.js";
+export { type FixOptions, type FixRun, fixBytes } from "./engine/fixBytes.js";
 export { formatGithub, githubReportPieces } from "./engine/github.js";
 export {
   activeRules,
