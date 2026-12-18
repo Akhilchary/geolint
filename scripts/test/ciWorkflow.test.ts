@@ -65,7 +65,7 @@ describe("the CI jobs", () => {
     expect([...jobs.keys()]).toEqual([
       "build",
       "portable",
-      "node22",
+      "node",
       "signatures",
       "pack",
     ]);
@@ -90,8 +90,17 @@ describe("the CI jobs", () => {
     },
   );
 
-  it("runs the oldest supported Node on the node22 job", () => {
-    expect(jobs.get("node22")).toContain("node-version: 22.20.0");
+  it("tests every supported Node release on the node job", () => {
+    const job = jobs.get("node") ?? "";
+    expect(job).toContain("node: [24, 26]");
+    expect(job).toContain("node-version: ${{ matrix.node }}");
+  });
+
+  it("requires Node 24 or newer, the oldest supported LTS", () => {
+    const { engines } = JSON.parse(read("package.json")) as {
+      engines: { node: string };
+    };
+    expect(engines.node).toBe(">=24");
   });
 });
 

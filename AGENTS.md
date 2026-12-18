@@ -18,7 +18,7 @@ British English is the working language of the repository: docs, messages and co
 
 ## Commands
 
-Use Node 22.20 or newer and pnpm 12 or newer. `.node-version` selects Node 24, `engines` in `package.json` requires `node >=22.20`, and `packageManager` pins `pnpm@12.23.0`. `pnpm-workspace.yaml` holds the pnpm settings (the repository is not a workspace): which dependency build scripts may run.
+Use Node 24 or newer and pnpm 12 or newer. `.node-version` selects Node 24, `engines` in `package.json` requires `node >=24`, and `packageManager` pins `pnpm@12.23.0`. `pnpm-workspace.yaml` holds the pnpm settings (the repository is not a workspace): which dependency build scripts may run.
 
 ```bash
 pnpm install
@@ -42,7 +42,7 @@ pnpm run check
 - `check` runs lint, typecheck, coverage, build, smoke and `pack:lint` in sequence.
 - In a git worktree, `pnpm install` fails at its `prepare` script (lefthook cannot install there). Use `pnpm install --frozen-lockfile --ignore-scripts` and run `pnpm run lint` yourself before you commit and `pnpm run typecheck` before you push, and keep commit messages free of listed names, because the `commit-msg` and `pre-push` hooks do not run there.
 
-CI runs these workflows: `CI` (the `build` job runs lint, the names check on the pull request text, the Conventional Commit check on its title, a warning when its description lacks an issue link or a `Checks` section, typecheck, coverage and build; `pack and install` runs the smoke test and `pack:lint`; `tests on node 22` runs the tests on the oldest supported Node; `Registry signatures` runs `pnpm audit signatures`; `tests on windows-latest` and `tests on macos-latest` run lint, the tests, the build and the smoke test on those systems), `CodeQL`, `Scorecard`, `Dependency review`, `Workflow security lint` (zizmor), `Secret scan` (TruffleHog) and `Stale` (weekly: it labels issues and pull requests with no activity and closes nothing).
+CI runs these workflows: `CI` (the `build` job runs lint, the names check on the pull request text, the Conventional Commit check on its title, a warning when its description lacks an issue link or a `Checks` section, typecheck, coverage and build; `pack and install` runs the smoke test and `pack:lint`; `tests on node 24` and `tests on node 26` run the tests, build and smoke test on every supported Node release; `Registry signatures` runs `pnpm audit signatures`; `tests on windows-latest` and `tests on macos-latest` run lint, the tests, the build and the smoke test on those systems), `CodeQL`, `Scorecard`, `Dependency review`, `Workflow security lint` (zizmor), `Secret scan` (TruffleHog) and `Stale` (weekly: it labels issues and pull requests with no activity and closes nothing).
 
 ## Engineering principles
 
