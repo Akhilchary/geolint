@@ -384,6 +384,9 @@ async function lintAll(
   settings: Settings,
   io: CliIo,
 ): Promise<FileReport[]> {
+  const named = new Set(
+    parsed.inputs.map((input) => path.resolve(io.cwd, input)),
+  );
   const tasks: FileTask[] = files
     .filter((file) => file !== STDIN)
     .map((file) => ({
@@ -393,6 +396,7 @@ async function lintAll(
       fix: parsed.fix,
       write: parsed.write,
       inputFormat: parsed.inputFormat,
+      skipLink: !named.has(path.resolve(io.cwd, file)),
     }));
   const fileReports = await lintFiles(tasks, parsed, io);
   const stdinAt = files.indexOf(STDIN);
