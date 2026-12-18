@@ -136,6 +136,26 @@ describe("regionMismatchRule", () => {
     });
   });
 
+  describe("a place the 1:110m outline draws in the neighbouring country", () => {
+    it("does not flag Nsanje, the southern tip of Malawi, for MW", () => {
+      expect(check(point(35.266667, -16.916667), inRegions("MW"))).toEqual([]);
+    });
+
+    it.each([
+      ["Bahrain", "SA", 50.55, 26.07],
+      ["Luxembourg", "BE", 6.13, 49.61],
+      ["Mbabane, Eswatini", "ZA", 31.13, -26.31],
+      ["Doha, Qatar", "SA", 51.53, 25.29],
+    ])(
+      "still flags %s against %s, a small country inside the outline of another",
+      (_name, region, longitude, latitude) => {
+        expect(
+          check(point(longitude, latitude), inRegions(region)),
+        ).toHaveLength(1);
+      },
+    );
+  });
+
   describe("a feature that must be flagged", () => {
     it.each([
       ["Paris", "ZA", 2.35, 48.85],

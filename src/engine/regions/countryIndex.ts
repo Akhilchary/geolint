@@ -157,14 +157,25 @@ function union(known: Bounds | undefined, other: Bounds): Bounds {
   ];
 }
 
-/** The bounding box of every polygon of each country, by code. */
+/**
+ * The bounding box of each country's polygons, by code. A country may have
+ * records at more than one scale; the box is of the coarsest, which is the
+ * country's main body, so a far island only a finer outline has (Marion Island
+ * in South Africa) does not stretch it.
+ */
 function boundsByCode(
   polygons: readonly DecodedPolygon[],
 ): Map<string, Bounds> {
+  const widest = new Map<string, number>();
+  for (const { code, tolerance } of polygons) {
+    widest.set(code, Math.max(widest.get(code) ?? 0, tolerance));
+  }
   const bounds = new Map<string, Bounds>();
   for (const polygon of polygons) {
-    const outline = box(polygon.rings[0] as Ring, 0);
-    bounds.set(polygon.code, union(bounds.get(polygon.code), outline));
+    if (polygon.tolerance === widest.get(polygon.code)) {
+      const outline = box(polygon.rings[0] as Ring, 0);
+      bounds.set(polygon.code, union(bounds.get(polygon.code), outline));
+    }
   }
   return bounds;
 }
@@ -207,7 +218,9 @@ function containsInCountry(
  * `contains` is true for a position inside a polygon of the country, or within
  * the country's tolerance of its outline. The tolerance exists because the
  * outlines are coarse: at 1:110m a real coastline can be tens of kilometres
- * from the drawn one.
+ * from the drawn one. A country can have several records, one for each scale of
+ * outline, each with its own tolerance; a position is in the country when it is
+ * in any of them.
  */
 export function createCountryIndex(artefact: CountryArtefact): CountryIndex {
   const polygons = decodePolygons(artefact);

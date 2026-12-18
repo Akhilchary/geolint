@@ -141,6 +141,20 @@ describe("coordinateOrderRule", () => {
       },
     );
 
+    it.each([
+      ["Rothera Station, Antarctica", "AQ", -68.123541, -67.564776],
+      ["Palmer Station, Antarctica", "AQ", -64.046876, -64.762413],
+      ["Scott Base, Antarctica", "AQ", 166.749102, -77.846938],
+      ["Nsanje, Malawi", "MW", 35.266667, -16.916667],
+    ])(
+      "must not flag %s, which the 1:110m outline draws just outside its country but whose swap is also valid",
+      (_name, region, longitude, latitude) => {
+        expect(check(point(longitude, latitude), inRegions(region))).toEqual(
+          [],
+        );
+      },
+    );
+
     it("says in one plain sentence what it saw", () => {
       const [finding] = check(point(-33.92, 18.42), inRegions("ZA"));
       expect(finding?.message).toBe(
@@ -321,9 +335,9 @@ describe("coordinateOrderRule", () => {
       expect(findings.map((finding) => finding.path)).toEqual(["/coordinates"]);
     });
 
-    it("must not flag a position that is on a far island the 1:110m outline lacks, such as Marion Island (swapped too, it is no clearer)", () => {
+    it("must not flag Marion Island written correctly, and flags it swapped: the 1:50m outline has the island", () => {
       expect(check(point(37.75, -46.9), inRegions("ZA"))).toEqual([]);
-      expect(check(point(-46.9, 37.75), inRegions("ZA"))).toEqual([]);
+      expect(check(point(-46.9, 37.75), inRegions("ZA"))).toHaveLength(1);
     });
 
     it("must not flag the Canary Islands, Reunion, the Chatham Islands or Key West written correctly, though the outlines lack them", () => {
@@ -374,10 +388,6 @@ describe("coordinateOrderRule", () => {
 
     it("cannot tell a point that is inside the region in both orders (60 N 60 E is in Russia either way)", () => {
       expect(check(point(60, 60), inRegions("RU"))).toEqual([]);
-    });
-
-    it("cannot tell a swapped position that the outline lacks, such as Marion Island in South Africa", () => {
-      expect(check(point(-46.9, 37.75), inRegions("ZA"))).toEqual([]);
     });
 
     it("cannot tell a swapped position whose swap is also outside the region (a swapped Nairobi against Tanzania)", () => {

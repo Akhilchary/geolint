@@ -159,9 +159,8 @@ function check(feature: unknown, context: RuleContext): Finding[] {
  * longitude explains (`coordinate-order` reports that, unless it is ignored), a feature with no
  * readable position, and a feature whose bounding box covers a whole region.
  * It also stays quiet unless at least half of the positions are inside another
- * country's outline: open sea, and islands the 1:110m outlines leave out (the
- * Canaries, Réunion, Marion Island), look like "outside" but are not known to be
- * elsewhere. It does nothing without a region.
+ * country's outline: open sea, and small islands the outlines leave out, look
+ * like "outside" but are not known to be elsewhere. It does nothing without a region.
  */
 export const regionMismatchRule: Rule = {
   id: "region-mismatch",

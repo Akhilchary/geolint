@@ -47,7 +47,9 @@ export interface CountryIndex {
   has(code: string): boolean;
   /**
    * The bounding box of every polygon of the country as `[west, south, east,
-   * north]` in degrees, without the coastline tolerance; `undefined` for an
+   * north]` in degrees, without the coastline tolerance, of the country's
+   * coarsest outline (its main body, without a far island only a finer outline
+   * has); `undefined` for an
    * unknown code or a country with no polygon. A country that crosses the
    * antimeridian has a box that spans the whole range of longitudes.
    */

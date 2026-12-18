@@ -262,7 +262,28 @@ describe("the bundled country outlines", () => {
     expect(countries.locate(18.42, -33.92)).toBe("ZA");
     expect(countries.locate(2.35, 48.85)).toBe("FR");
     expect(countries.locate(0, 0)).toBeUndefined();
-    expect(countries.locate(37.75, -46.9)).toBeUndefined();
+    expect(countries.locate(37.75, -46.9)).toBe("ZA");
+    expect(countries.locate(37.75, -40)).toBeUndefined();
+  });
+
+  it("has the places the 1:110m outlines draw outside their own country: Nsanje in Malawi, Rothera Station in Antarctica", async () => {
+    const countries = await loadCountries();
+    expect(countries.contains("MW", 35.266667, -16.916667)).toBe(true);
+    expect(countries.contains("AQ", -68.123541, -67.564776)).toBe(true);
+    expect(countries.contains("AQ", -64.046876, -64.762413)).toBe(true);
+    expect(countries.contains("AQ", 166.749102, -77.846938)).toBe(true);
+  });
+
+  it("does not widen a neighbour's region over a small country: Bahrain is not in Saudi Arabia, nor Luxembourg in Belgium", async () => {
+    const countries = await loadCountries();
+    expect(countries.contains("SA", 50.55, 26.07)).toBe(false);
+    expect(countries.contains("BE", 6.13, 49.61)).toBe(false);
+  });
+
+  it("keeps the 1:110m country body for the bounds: Marion Island does not stretch South Africa's", async () => {
+    const countries = await loadCountries();
+    expect(countries.locate(37.75, -46.9)).toBe("ZA");
+    expect(countries.bounds("ZA")?.[2]).toBeLessThan(33);
   });
 
   it("loads once and gives the same index", async () => {
